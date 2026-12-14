@@ -557,6 +557,17 @@ test("local $ref resolution walks the whole JSON Pointer", () => {
   }
 });
 
+test("a $ref ending in / resolves the empty key, not its parent", () => {
+  // an empty segment is the key "" per RFC 6901, so `#/$defs/` must not read as `#/$defs` and accept anything
+  expect(() => fromJSONSchema({ $defs: { A: { type: "string" } }, $ref: "#/$defs/" })).toThrow("Reference not found");
+  expect(() => fromJSONSchema({ type: "object", $ref: "#/" })).toThrow("Reference not found");
+
+  // a schema actually stored under the empty key is what the trailing segment names
+  const schema = fromJSONSchema({ $defs: { "": { type: "string" } }, $ref: "#/$defs/" });
+  expect(schema.safeParse("ok").success).toBe(true);
+  expect(schema.safeParse(1).success).toBe(false);
+});
+
 test("local $ref resolution unescapes JSON Pointer tokens", () => {
   // `~1` must be decoded before `~0`, so the id "a~1b" survives as itself and not as "a/b".
   for (const id of ["Shared/User", "My~Model", "a~b/c", "a~1b"]) {
